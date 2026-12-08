@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Profile & Favourites')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar('profile')}"></nav>
+
+<main class="py-4">
+    <div class="container">
+        <div class="card card-evmap p-4 mb-4 bg-success bg-opacity-10 border-success border-opacity-25">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <h1 class="h4 fw-bold mb-1">Welcome, <span th:text="${user.fullName}">User</span></h1>
+                    <p class="small text-muted mb-0" th:text="${user.email + ' • Role: ' + user.role}"></p>
+                </div>
+                <a th:href="@{/my-bookings}" class="btn btn-ev-primary btn-sm">View All Bookings</a>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <div class="card card-evmap p-4 mb-4">
+                    <h2 class="h5 fw-bold mb-3">Profile Details</h2>
+                    <form id="profileForm">
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Full Name</label>
+                            <input type="text" id="profName" class="form-control" th:value="${user.fullName}" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Phone</label>
+                            <input type="text" id="profPhone" class="form-control" th:value="${user.phone}">
+                        </div>
+                        <button type="submit" class="btn btn-ev-primary btn-sm">Save Changes</button>
+                        <span id="profMsg" class="small ms-2"></span>
+                    </form>
+                </div>
+
+                <div class="card card-evmap p-4">
+                    <h2 class="h5 fw-bold mb-3">Change Password</h2>
+                    <form id="passwordForm">
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Current Password</label>
+                            <input type="password" id="curPwd" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">New Password (min 8 chars)</label>
+                            <input type="password" id="newPwd" class="form-control form-control-sm" minlength="8" required>
+                        </div>
+                        <button type="submit" class="btn btn-outline-dark btn-sm">Update Password</button>
+                        <span id="pwdMsg" class="small ms-2"></span>
+                    </form>
+                </div>
+            </div>
+
+            <div class="col-lg-7">
+                <div class="card card-evmap p-4 mb-4">
+                    <h2 class="h5 fw-bold mb-3"><i class="bi bi-heart-fill text-danger me-1"></i>Saved Favourite Stations</h2>
+                    <div class="small text-muted" th:if="${#lists.isEmpty(favourites)}">No favourite stations saved yet.</div>
+                    <div class="list-group list-group-flush" th:if="${!#lists.isEmpty(favourites)}">
+                        <div class="list-group-item px-0 d-flex justify-content-between align-items-center" th:each="f : ${favourites}">
+                            <div>
+                                <div class="fw-semibold" th:text="${f.stationName}"></div>
+                                <div class="small text-muted" th:text="${f.address + ', ' + f.city}"></div>
+                            </div>
+                            <div class="d-flex gap-2">
+                                <a th:href="@{/stations/{id}(id=${f.id})}" class="btn btn-sm btn-outline-success">Open</a>
+                                <button type="button" class="btn btn-sm btn-outline-danger" th:onclick="'removeFav(' + ${f.id} + ')'">Remove</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card card-evmap p-4">
+                    <h2 class="h5 fw-bold mb-3">My Issue Reports</h2>
+                    <div class="small text-muted" th:if="${#lists.isEmpty(complaints)}">No station reports submitted.</div>
+                    <div class="vstack gap-2" th:if="${!#lists.isEmpty(complaints)}">
+                        <div class="border rounded p-2 small" th:each="c : ${complaints}">
+                            <div class="d-flex justify-content-between">
+                                <strong th:text="${c.stationName + ' (' + c.complaintType + ')'}"></strong>
+                                <span class="badge bg-secondary" th:text="${c.status}"></span>
+                            </div>
+                            <div class="text-muted" th:text="${c.description}"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script>
+    const { apiFetch } = window.EVMap;
+    document.getElementById("profileForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const msg = document.getElementById("profMsg");
+        try {
+            await apiFetch("/api/auth/profile", {
+                method: "PUT",
+                body: JSON.stringify({
+                    fullName: document.getElementById("profName").value,
+                    phone: document.getElementById("profPhone").value
+                })
+            });
+            msg.className = "small ms-2 text-success";
+            msg.textContent = "Profile saved!";
+        } catch (err) {
+            msg.className = "small ms-2 text-danger";
+            msg.textContent = err.message;
+        }
+    });
+
+    document.getElementById("passwordForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const msg = document.getElementById("pwdMsg");
+        try {
+            await apiFetch("/api/auth/password", {
+                method: "PUT",
+                body: JSON.stringify({
+                    currentPassword: document.getElementById("curPwd").value,
+                    newPassword: document.getElementById("newPwd").value
+                })
+            });
+            msg.className = "small ms-2 text-success";
+            msg.textContent = "Password changed!";
+            e.target.reset();
+        } catch (err) {
+            msg.className = "small ms-2 text-danger";
+            msg.textContent = err.message;
+        }
+    });
+
+    async function removeFav(stationId) {
+        await apiFetch(`/api/favourites/${stationId}`, { method: "DELETE" });
+        window.location.reload();
+    }
+</script>
+</body>
+</html>

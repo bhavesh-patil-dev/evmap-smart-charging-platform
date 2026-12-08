@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('About EVMap')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar('about')}"></nav>
+
+<main class="py-5">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-9">
+                <div class="card card-evmap p-4 p-md-5">
+                    <h1 class="h2 fw-bold mb-3">About EVMap</h1>
+                    <p class="text-muted">
+                        <strong>EVMap – Smart EV Charging Station Locator &amp; Live Tracking Platform</strong> is a full-stack Spring Boot &amp; MySQL platform designed to help EV drivers across India locate verified charging hubs, filter by connector and speed, visualize routes, and book charging windows.
+                    </p>
+                    <h2 class="h5 fw-bold mt-4">Data Transparency &amp; Open Standards</h2>
+                    <ul class="small text-muted">
+                        <li><strong>Maps &amp; Routing:</strong> Powered by Leaflet.js, OpenStreetMap tiles, and OSRM open routing.</li>
+                        <li><strong>External Station Data:</strong> Integrates with Open Charge Map API v3 when an API key is configured, preserving external station IDs and source attribution.</li>
+                        <li><strong>Demo Mode Disclosure:</strong> Development sample stations and simulated charger status updates are explicitly tagged as <code>DEMO</code> / <code>Demo / Simulated Status</code>.</li>
+                        <li><strong>Hardware Readiness:</strong> Availability persistence is decoupled so future OCPP 1.6/2.0.1 station telemetry can plug directly into the availability update service.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

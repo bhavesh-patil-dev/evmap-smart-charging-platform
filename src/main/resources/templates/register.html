@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Register')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar('register')}"></nav>
+
+<main class="py-5">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-md-7 col-lg-6">
+                <div class="card card-evmap p-4 p-md-5">
+                    <div class="text-center mb-4">
+                        <h1 class="h4 fw-bold mb-1">Create Your EVMap Account</h1>
+                        <p class="text-muted small mb-0">Join as an EV Driver or Charging Station Owner</p>
+                    </div>
+
+                    <div th:if="${errorMessage}" class="alert alert-danger py-2 small" th:text="${errorMessage}"></div>
+
+                    <form th:action="@{/register}" th:object="${registerRequest}" method="post">
+                        <div class="mb-3">
+                            <label for="fullName" class="form-label fw-semibold small">Full Name</label>
+                            <input type="text" class="form-control" id="fullName" th:field="*{fullName}" required placeholder="e.g., Aarav Kulkarni">
+                            <div class="text-danger small mt-1" th:if="${#fields.hasErrors('fullName')}" th:errors="*{fullName}"></div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="email" class="form-label fw-semibold small">Email Address</label>
+                            <input type="email" class="form-control" id="email" th:field="*{email}" required placeholder="you@example.com">
+                            <div class="text-danger small mt-1" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></div>
+                        </div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label for="phone" class="form-label fw-semibold small">Phone Number</label>
+                                <input type="text" class="form-control" id="phone" th:field="*{phone}" placeholder="+91 98XXXXXXXX">
+                                <div class="text-danger small mt-1" th:if="${#fields.hasErrors('phone')}" th:errors="*{phone}"></div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="accountType" class="form-label fw-semibold small">Account Role</label>
+                                <select class="form-select" id="accountType" th:field="*{accountType}">
+                                    <option value="USER">EV Driver (Normal User)</option>
+                                    <option value="OWNER">Station Owner</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="password" class="form-label fw-semibold small">Password</label>
+                            <input type="password" class="form-control" id="password" th:field="*{password}" required minlength="8" placeholder="Minimum 8 characters">
+                            <div class="text-danger small mt-1" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></div>
+                        </div>
+
+                        <button type="submit" class="btn btn-ev-primary w-100 py-2">
+                            <i class="bi bi-person-plus me-1"></i>Register Account
+                        </button>
+                    </form>
+
+                    <div class="text-center mt-4 small">
+                        Already registered?
+                        <a th:href="@{/login}" class="fw-semibold text-success text-decoration-none">Sign in here</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

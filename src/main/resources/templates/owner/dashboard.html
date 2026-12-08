@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: head('Station Owner Dashboard')}"></th:block>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+</head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar('owner')}"></nav>
+
+<main class="py-4">
+    <div class="container">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+            <div>
+                <h1 class="h3 fw-bold mb-1">Station Owner Dashboard</h1>
+                <p class="text-muted small mb-0">Submit charging stations, pick coordinates on map, manage connectors &amp; live availability, and track reservations</p>
+            </div>
+            <button type="button" id="btnOpenNewStation" class="btn btn-ev-primary">
+                <i class="bi bi-plus-circle me-1"></i>Register New Station
+            </button>
+        </div>
+
+        <!-- Owner Stats -->
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-md-3">
+                <div class="card card-evmap p-3">
+                    <div class="small text-muted">My Stations</div>
+                    <div class="h4 fw-bold mb-0" id="statOwnerTotal">0</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card card-evmap p-3">
+                    <div class="small text-muted">Approved &amp; Live</div>
+                    <div class="h4 fw-bold text-success mb-0" id="statOwnerApproved">0</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card card-evmap p-3">
+                    <div class="small text-muted">Pending Verification</div>
+                    <div class="h4 fw-bold text-warning mb-0" id="statOwnerPending">0</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card card-evmap p-3">
+                    <div class="small text-muted">Total Bookings</div>
+                    <div class="h4 fw-bold text-primary mb-0" id="statOwnerBookings">0</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- My Stations Table -->
+        <div class="card card-evmap overflow-hidden mb-4">
+            <div class="table-card-header">
+                <h2 class="h6 fw-bold mb-0">My Charging Stations</h2>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-evmap table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Station</th>
+                            <th>City / State</th>
+                            <th>Verification</th>
+                            <th>Operational</th>
+                            <th class="text-center">Chargers</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ownerStationsBody">
+                        <tr><td colspan="6" class="text-center text-muted py-4">Loading stations...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Owner Bookings Table -->
+        <div class="card card-evmap overflow-hidden">
+            <div class="table-card-header">
+                <h2 class="h6 fw-bold mb-0">Station Slot Bookings</h2>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-evmap table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Ref</th>
+                            <th>Station</th>
+                            <th>Driver</th>
+                            <th>Connector</th>
+                            <th>Window</th>
+                            <th>Status</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ownerBookingsBody">
+                        <tr><td colspan="7" class="text-center text-muted py-4">Loading bookings...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</main>
+
+<!-- Unified Register / Edit Station Modal with Map Pin Picker -->
+<div class="modal fade" id="stationFormModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="stationModalTitle">Submit Charging Station Listing</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="stationForm">
+                <div class="modal-body small">
+                    <div id="stationPendingNotice" class="alert alert-info py-2">
+                        All newly submitted stations remain <strong>PENDING</strong> until verified by an administrator.
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-lg-7">
+                            <div class="row g-2">
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold">Station Name *</label>
+                                    <input type="text" id="stName" class="form-control form-control-sm" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold">Operator / Brand</label>
+                                    <input type="text" id="stOperator" class="form-control form-control-sm" placeholder="e.g., GreenVolt India">
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label fw-semibold">Street Address *</label>
+                                    <input type="text" id="stAddress" class="form-control form-control-sm" required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold">Area</label>
+                                    <input type="text" id="stArea" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label fw-semibold">City *</label>
+                                    <input type="text" id="stCity" class="form-control form-control-sm" required>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label fw-semibold">State *</label>
+                                    <input type="text" id="stState" class="form-control form-control-sm" value="Maharashtra" required>
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label fw-semibold">PIN Code</label>
+                                    <input type="text" id="stPin" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label fw-semibold">Latitude *</label>
+                                    <input type="number" step="0.000001" id="stLat" class="form-control form-control-sm" required placeholder="18.520400">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label fw-semibold">Longitude *</label>
+                                    <input type="number" step="0.000001" id="stLng" class="form-control form-control-sm" required placeholder="73.856700">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label fw-semibold">Opening Time</label>
+                                    <input type="time" id="stOpen" class="form-control form-control-sm" value="06:00">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label fw-semibold">Closing Time</label>
+                                    <input type="time" id="stClose" class="form-control form-control-sm" value="23:00">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold">Contact Phone</label>
+                                    <input type="text" id="stPhone" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold">Contact Email</label>
+                                    <input type="email" id="stEmail" class="form-control form-control-sm" placeholder="support@station.in">
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label fw-semibold">Description / Amenities</label>
+                                    <textarea id="stDesc" class="form-control form-control-sm" rows="2" placeholder="Parking, cafe, restroom, security notes..."></textarea>
+                                </div>
+                                <div class="col-12 d-flex flex-wrap align-items-center gap-3 pt-1">
+                                    <div class="form-check">
+                                        <input type="checkbox" id="st24x7" class="form-check-input">
+                                        <label class="form-check-label" for="st24x7">Open 24x7</label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input type="checkbox" id="stReservable" class="form-check-input" checked>
+                                        <label class="form-check-label" for="stReservable">Supports Slot Booking</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Interactive Map Pin Picker -->
+                        <div class="col-lg-5 d-flex flex-column">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label class="form-label fw-semibold mb-0"><i class="bi bi-geo-alt-fill text-success me-1"></i>Pick Location on Map</label>
+                                <button type="button" id="btnPickerUseGps" class="btn btn-outline-primary btn-sm py-0 px-2">
+                                    <i class="bi bi-crosshair me-1"></i>Use My GPS
+                                </button>
+                            </div>
+                            <div id="ownerMapPicker" class="rounded-3 border flex-grow-1" style="min-height:280px;"></div>
+                            <div class="form-text mt-1">Click anywhere on the map or drag the pin to set exact coordinates.</div>
+                        </div>
+                    </div>
+
+                    <!-- Initial Connector (Create mode only) -->
+                    <div id="initialConnectorSection">
+                        <hr class="my-3">
+                        <div class="fw-bold mb-2">Initial Charging Connector</div>
+                        <div class="row g-2">
+                            <div class="col-md-3">
+                                <label class="form-label fw-semibold">Connector</label>
+                                <select id="cnType" class="form-select form-select-sm">
+                                    <option value="CCS2">CCS2</option>
+                                    <option value="Type 2">Type 2</option>
+                                    <option value="CHAdeMO">CHAdeMO</option>
+                                    <option value="Bharat DC-001">Bharat DC-001</option>
+                                    <option value="Bharat AC-001">Bharat AC-001</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label fw-semibold">AC / DC</label>
+                                <select id="cnChargeType" class="form-select form-select-sm">
+                                    <option value="DC">DC</option>
+                                    <option value="AC">AC</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label fw-semibold">Power (kW)</label>
+                                <input type="number" step="0.1" id="cnPower" class="form-control form-control-sm" value="60">
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label fw-semibold">Qty</label>
+                                <input type="number" min="1" id="cnQty" class="form-control form-control-sm" value="2">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label fw-semibold">Rate (&#8377;/kWh)</label>
+                                <input type="number" step="0.5" id="cnPrice" class="form-control form-control-sm" value="18">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="stationFormFeedback" class="alert d-none mt-3 py-2 mb-0"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" id="btnSubmitStationForm" class="btn btn-ev-primary btn-sm">Submit Station</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Manage Connectors, Add Connector & Photos Modal -->
+<div class="modal fade" id="manageConnectorsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="manageConnTitle">Connectors &amp; Availability</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body small">
+                <div class="fw-bold mb-2">Existing Connectors &amp; Live Availability</div>
+                <div id="ownerConnectorsList" class="vstack gap-2 mb-3"></div>
+
+                <hr>
+                <div class="fw-bold mb-2"><i class="bi bi-plug-fill text-success me-1"></i>Add New Connector</div>
+                <form id="addConnectorForm" class="row g-2 align-items-end mb-3">
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold mb-1">Connector</label>
+                        <select id="addCnType" class="form-select form-select-sm">
+                            <option value="CCS2">CCS2</option>
+                            <option value="Type 2">Type 2</option>
+                            <option value="CHAdeMO">CHAdeMO</option>
+                            <option value="Bharat DC-001">Bharat DC-001</option>
+                            <option value="Bharat AC-001">Bharat AC-001</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label fw-semibold mb-1">AC / DC</label>
+                        <select id="addCnChargeType" class="form-select form-select-sm">
+                            <option value="DC">DC</option>
+                            <option value="AC">AC</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label fw-semibold mb-1">Power (kW)</label>
+                        <input type="number" step="0.1" min="1" id="addCnPower" class="form-control form-control-sm" value="30" required>
+                    </div>
+                    <div class="col-md-1">
+                        <label class="form-label fw-semibold mb-1">Qty</label>
+                        <input type="number" min="1" max="50" id="addCnQty" class="form-control form-control-sm" value="1" required>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label fw-semibold mb-1">&#8377;/kWh</label>
+                        <input type="number" step="0.5" min="0" id="addCnPrice" class="form-control form-control-sm" value="15">
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-sm btn-ev-primary w-100">Add</button>
+                    </div>
+                    <div class="col-12">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="addCnReservable" checked>
+                            <label class="form-check-label" for="addCnReservable">Allow slot reservations on this connector (when station supports booking)</label>
+                        </div>
+                    </div>
+                </form>
+
+                <hr>
+                <div class="fw-bold mb-2">Upload Station Photo</div>
+                <form id="uploadImageForm" class="d-flex gap-2 align-items-center mb-3">
+                    <input type="file" id="stationImgFile" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp" required>
+                    <button type="submit" class="btn btn-sm btn-outline-success text-nowrap">Upload Photo</button>
+                </form>
+                <div id="ownerModalFeedback" class="small"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script th:src="@{/js/evmap-owner.js}"></script>
+</body>
+</html>

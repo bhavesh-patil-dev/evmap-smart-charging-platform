@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('How It Works')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar('how')}"></nav>
+
+<main class="py-5">
+    <div class="container">
+        <div class="text-center mb-5">
+            <h1 class="h2 fw-bold">How EVMap Works</h1>
+            <p class="text-muted">Built for transparent EV charging discovery, station ownership, and reliable slot reservations.</p>
+        </div>
+        <div class="row g-4">
+            <div class="col-md-6 col-lg-3">
+                <div class="card card-evmap p-4 h-100">
+                    <h2 class="h5 fw-bold text-success">1. Live Map Discovery</h2>
+                    <p class="small text-muted mb-0">Explore verified stations on Leaflet + OpenStreetMap with marker clustering, bounding-box loading, and Haversine radius search (5–100 km).</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-3">
+                <div class="card card-evmap p-4 h-100">
+                    <h2 class="h5 fw-bold text-success">2. Honest Availability</h2>
+                    <p class="small text-muted mb-0">Every availability badge labels its source—Owner Reported, Admin Managed, External Provider, or Demo Simulation—so drivers never see fabricated live claims.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-3">
+                <div class="card card-evmap p-4 h-100">
+                    <h2 class="h5 fw-bold text-success">3. Smart Slot Booking</h2>
+                    <p class="small text-muted mb-0">Reserve time slots at participating hubs with transactional overlap checks that prevent double-booking on the same connector.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-3">
+                <div class="card card-evmap p-4 h-100">
+                    <h2 class="h5 fw-bold text-success">4. Owner &amp; Admin Control</h2>
+                    <p class="small text-muted mb-0">Station owners submit listings and manage charger status; administrators verify submissions, handle reports, and sync Open Charge Map data.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: head('Explore EV Map')}"></th:block>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"/>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"/>
+</head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar('map')}"></nav>
+
+<div id="mapWorkspace" class="map-workspace">
+    <!-- Left Sidebar: Search, Filters & Synchronized Station List -->
+    <aside class="map-sidebar">
+        <div class="p-3 border-bottom bg-light">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h1 class="h6 fw-bold mb-0"><i class="bi bi-ev-station-fill text-success me-1"></i>Find Charging Stations</h1>
+                <div class="btn-group btn-group-sm d-lg-none" role="group">
+                    <button type="button" id="btnViewMap" class="btn btn-outline-success active">Map</button>
+                    <button type="button" id="btnViewList" class="btn btn-outline-success">List</button>
+                </div>
+            </div>
+
+            <div class="input-group input-group-sm mb-2">
+                <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                <input type="text" id="mapSearchInput" class="form-control"
+                       th:value="${initialQuery}"
+                       placeholder="City, area, station name, PIN or operator...">
+                <button class="btn btn-ev-primary" type="button" id="btnSearchStations">Search</button>
+            </div>
+
+            <div class="d-flex flex-wrap gap-1 mb-2">
+                <button type="button" id="btnUseLocation" class="btn btn-sm btn-outline-primary flex-grow-1">
+                    <i class="bi bi-crosshair me-1"></i>Use My Location
+                </button>
+                <button type="button" id="btnStopTracking" class="btn btn-sm btn-outline-danger d-none">
+                    <i class="bi bi-stop-circle me-1"></i>Stop Tracking
+                </button>
+                <select id="radiusSelect" class="form-select form-select-sm" style="width:auto;">
+                    <option value="5">5 km</option>
+                    <option value="10">10 km</option>
+                    <option value="25" selected>25 km</option>
+                    <option value="50">50 km</option>
+                    <option value="100">100 km</option>
+                </select>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#filterPanel">
+                    <i class="bi bi-sliders"></i> Filters
+                </button>
+            </div>
+
+            <div id="locationAlert" class="alert alert-warning py-1 px-2 small mb-2 d-none"></div>
+
+            <!-- Collapsible Filters -->
+            <div class="collapse" id="filterPanel">
+                <div class="card card-body p-2 bg-white border small">
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label mb-0 fw-semibold">Charging Type</label>
+                            <select id="filterChargingType" class="form-select form-select-sm">
+                                <option value="">All (AC/DC)</option>
+                                <option value="DC">DC Fast</option>
+                                <option value="AC">AC Standard</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label mb-0 fw-semibold">Speed Tier</label>
+                            <select id="filterSpeedTier" class="form-select form-select-sm">
+                                <option value="">Any Speed</option>
+                                <option value="FAST">Fast (&ge;22 kW)</option>
+                                <option value="NORMAL">Normal (&lt;22 kW)</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label mb-0 fw-semibold">Connector</label>
+                            <select id="filterConnectorType" class="form-select form-select-sm">
+                                <option value="">Any Connector</option>
+                                <option value="CCS2">CCS2</option>
+                                <option value="Type 2">Type 2</option>
+                                <option value="CHAdeMO">CHAdeMO</option>
+                                <option value="Bharat DC-001">Bharat DC-001</option>
+                                <option value="Bharat AC-001">Bharat AC-001</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label mb-0 fw-semibold">Sort By</label>
+                            <select id="sortBySelect" class="form-select form-select-sm">
+                                <option value="distance">Nearest First</option>
+                                <option value="availability">Availability</option>
+                                <option value="speed">Highest Speed</option>
+                                <option value="price">Lowest Price</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label mb-0 fw-semibold">Min Power (kW)</label>
+                            <input type="number" id="filterMinPower" class="form-control form-control-sm" min="0" placeholder="e.g. 30">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label mb-0 fw-semibold">Max Price (&#8377;/kWh)</label>
+                            <input type="number" id="filterMaxPrice" class="form-control form-control-sm" min="0" placeholder="e.g. 20">
+                        </div>
+                        <div class="col-12 d-flex flex-wrap gap-3 pt-1">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="filterAvailableOnly">
+                                <label class="form-check-label" for="filterAvailableOnly">Available only</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="filterOpenNow">
+                                <label class="form-check-label" for="filterOpenNow">Open now</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="filterReservationOnly">
+                                <label class="form-check-label" for="filterReservationOnly">Bookable</label>
+                            </div>
+                        </div>
+                        <div class="col-12 d-flex justify-content-between pt-1">
+                            <button type="button" id="btnResetFilters" class="btn btn-link btn-sm p-0 text-decoration-none">Reset</button>
+                            <button type="button" id="btnApplyFilters" class="btn btn-ev-primary btn-sm">Apply Filters</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center mt-2 small text-muted">
+                <span id="resultsCountLabel">Loading stations...</span>
+                <span id="liveRefreshBadge" class="badge bg-success-subtle text-success border border-success-subtle">
+                    <i class="bi bi-broadcast me-1"></i>Auto-refresh 30s
+                </span>
+            </div>
+        </div>
+
+        <div id="stationListContainer" class="map-sidebar-results">
+            <div class="text-center py-5 text-muted">
+                <div class="spinner-border spinner-border-sm text-success me-2"></div>Loading charging stations...
+            </div>
+        </div>
+    </aside>
+
+    <!-- Right Map Area -->
+    <div class="map-canvas-wrap">
+        <div id="evLeafletMap"></div>
+
+        <div class="map-floating-controls">
+            <button type="button" id="btnLoadVisibleArea" class="btn btn-light btn-sm shadow-sm border fw-semibold">
+                <i class="bi bi-arrow-clockwise me-1"></i>Search This Area
+            </button>
+            <div class="card p-2 shadow-sm border small bg-white bg-opacity-95">
+                <div class="fw-bold mb-1">Legend</div>
+                <div><span class="badge rounded-pill bg-success">&nbsp;</span> Available</div>
+                <div><span class="badge rounded-pill bg-warning text-dark">&nbsp;</span> Limited</div>
+                <div><span class="badge rounded-pill bg-danger">&nbsp;</span> Occupied</div>
+                <div><span class="badge rounded-pill bg-secondary">&nbsp;</span> Unavailable / Unknown</div>
+                <div><span class="badge rounded-pill bg-primary">&nbsp;</span> Selected</div>
+            </div>
+        </div>
+
+        <div id="routeBanner" class="map-route-banner d-none">
+            <div class="d-flex justify-content-between align-items-center gap-3">
+                <div>
+                    <div class="fw-semibold small" id="routeTitle">Route to Station</div>
+                    <div class="small text-info" id="routeMeta">Calculating route...</div>
+                </div>
+                <div class="d-flex gap-2">
+                    <a id="externalNavLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-ev-accent">
+                        <i class="bi bi-sign-turn-right me-1"></i>Navigate
+                    </a>
+                    <button type="button" id="btnClearRoute" class="btn btn-sm btn-outline-light">&times;</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<input type="hidden" id="initialStationId" th:value="${initialStationId}">
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script th:src="@{/js/evmap-map.js}"></script>
+</body>
+</html>

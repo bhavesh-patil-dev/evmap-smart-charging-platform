@@ -1,0 +1,371 @@
+/* EVMap Design System - Deep Green, Dark Navy, Electric Green */
+:root {
+    --ev-primary: #0b5d3b;
+    --ev-primary-dark: #07432a;
+    --ev-navy: #0f172a;
+    --ev-navy-soft: #1e293b;
+    --ev-accent: #10b981;
+    --ev-accent-bright: #22c55e;
+    --ev-bg: #f8fafc;
+    --ev-surface: #ffffff;
+    --ev-border: #e2e8f0;
+    --ev-text: #0f172a;
+    --ev-muted: #64748b;
+
+    --status-available: #16a34a;
+    --status-occupied: #dc2626;
+    --status-unavailable: #64748b;
+    --status-limited: #f59e0b;
+    --status-selected: #2563eb;
+}
+
+body {
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: var(--ev-bg);
+    color: var(--ev-text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+main {
+    flex: 1 0 auto;
+}
+
+.navbar-evmap {
+    background: linear-gradient(90deg, var(--ev-navy) 0%, #0d2b25 100%);
+    box-shadow: 0 2px 12px rgba(15, 23, 42, 0.14);
+}
+
+.navbar-evmap .navbar-brand {
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: #fff;
+}
+
+.brand-bolt {
+    color: var(--ev-accent-bright);
+}
+
+.navbar-evmap .nav-link {
+    color: rgba(255, 255, 255, 0.85);
+    font-weight: 500;
+    padding: 0.5rem 0.85rem;
+    border-radius: 0.4rem;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.navbar-evmap .nav-link:hover,
+.navbar-evmap .nav-link.active {
+    color: #ffffff;
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+.btn-ev-primary {
+    background-color: var(--ev-primary);
+    border-color: var(--ev-primary);
+    color: #fff;
+    font-weight: 600;
+}
+
+.btn-ev-primary:hover,
+.btn-ev-primary:focus {
+    background-color: var(--ev-primary-dark);
+    border-color: var(--ev-primary-dark);
+    color: #fff;
+}
+
+.btn-ev-accent {
+    background-color: var(--ev-accent);
+    border-color: var(--ev-accent);
+    color: #052e1c;
+    font-weight: 600;
+}
+
+.btn-ev-accent:hover {
+    background-color: var(--ev-accent-bright);
+    border-color: var(--ev-accent-bright);
+    color: #052e1c;
+}
+
+.card-evmap {
+    border: 1px solid var(--ev-border);
+    border-radius: 0.85rem;
+    box-shadow: 0 4px 18px rgba(15, 23, 42, 0.04);
+    background-color: var(--ev-surface);
+}
+
+.badge-status-AVAILABLE { background-color: #dcfce7; color: #166534; }
+.badge-status-OCCUPIED { background-color: #fee2e2; color: #991b1b; }
+.badge-status-UNAVAILABLE,
+.badge-status-MAINTENANCE,
+.badge-status-UNKNOWN { background-color: #e2e8f0; color: #334155; }
+.badge-status-LIMITED { background-color: #fef3c7; color: #92400e; }
+
+.demo-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    background-color: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fde68a;
+    border-radius: 999px;
+    padding: 0.15rem 0.55rem;
+}
+
+.footer-evmap {
+    background-color: var(--ev-navy);
+    color: rgba(255, 255, 255, 0.75);
+}
+
+.footer-evmap a {
+    color: rgba(255, 255, 255, 0.85);
+    text-decoration: none;
+}
+
+.footer-evmap a:hover {
+    color: var(--ev-accent-bright);
+}
+
+/* Map Workspace Layout */
+.map-workspace {
+    display: flex;
+    height: calc(100vh - 60px);
+    min-height: 540px;
+    overflow: hidden;
+    position: relative;
+}
+
+.map-sidebar {
+    width: 410px;
+    max-width: 100%;
+    background: var(--ev-surface);
+    border-right: 1px solid var(--ev-border);
+    display: flex;
+    flex-direction: column;
+    z-index: 500;
+}
+
+.map-sidebar-results {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 0.75rem;
+}
+
+.map-canvas-wrap {
+    flex: 1 1 auto;
+    position: relative;
+}
+
+#evLeafletMap {
+    width: 100%;
+    height: 100%;
+}
+
+.station-list-card {
+    border: 1px solid var(--ev-border);
+    border-radius: 0.75rem;
+    padding: 0.85rem;
+    margin-bottom: 0.65rem;
+    cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    background: #fff;
+}
+
+.station-list-card:hover {
+    border-color: var(--ev-accent);
+    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.12);
+}
+
+.station-list-card.selected {
+    border-color: var(--status-selected);
+    background-color: #eff6ff;
+}
+
+.map-floating-controls {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 650;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.map-route-banner {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 650;
+    background: rgba(15, 23, 42, 0.94);
+    color: #fff;
+    border-radius: 0.75rem;
+    padding: 0.65rem 1rem;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25);
+    min-width: 280px;
+    max-width: 92%;
+}
+
+.ev-marker-pin {
+    width: 28px;
+    height: 28px;
+    border-radius: 50% 50% 50% 0;
+    transform: rotate(-45deg);
+    border: 2.5px solid #ffffff;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.ev-marker-pin > i {
+    transform: rotate(45deg);
+    color: #fff;
+    font-size: 13px;
+}
+
+.ev-marker-AVAILABLE { background: var(--status-available); }
+.ev-marker-OCCUPIED { background: var(--status-occupied); }
+.ev-marker-UNAVAILABLE,
+.ev-marker-UNKNOWN { background: var(--status-unavailable); }
+.ev-marker-LIMITED { background: var(--status-limited); }
+.ev-marker-SELECTED { background: var(--status-selected); width: 34px; height: 34px; }
+
+.user-location-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #2563eb;
+    border: 3px solid #fff;
+    box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.25);
+}
+
+.hero-evmap {
+    background: linear-gradient(135deg, #07281c 0%, #0f172a 60%, #0b3b2c 100%);
+    color: #fff;
+}
+
+@media (max-width: 991.98px) {
+    .map-workspace {
+        flex-direction: column;
+        height: auto;
+        min-height: calc(100vh - 60px);
+    }
+    .map-sidebar {
+        width: 100%;
+        max-height: 55vh;
+        border-right: 0;
+        border-bottom: 1px solid var(--ev-border);
+    }
+    .map-canvas-wrap {
+        height: 55vh;
+        min-height: 360px;
+    }
+    .map-workspace.mobile-show-list .map-canvas-wrap {
+        display: none;
+    }
+    .map-workspace.mobile-show-list .map-sidebar {
+        max-height: none;
+        height: calc(100vh - 60px);
+    }
+    .map-workspace.mobile-show-map .map-sidebar-results {
+        display: none;
+    }
+}
+
+.modal-backdrop {
+    z-index: 1050;
+}
+
+.modal {
+    z-index: 1060;
+}
+
+.modal-content {
+    background-color: #ffffff;
+}
+
+/* Clean SaaS Table & Tab System */
+.nav-pills-evmap {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 0.35rem;
+    background: var(--ev-surface);
+    padding: 0.45rem;
+    border-radius: 0.75rem;
+    border: 1px solid var(--ev-border);
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+    scrollbar-width: thin;
+}
+
+.nav-pills-evmap .nav-link {
+    color: var(--ev-navy-soft);
+    font-weight: 600;
+    font-size: 0.875rem;
+    white-space: nowrap;
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.9rem;
+    transition: all 0.15s ease;
+}
+
+.nav-pills-evmap .nav-link:hover {
+    background-color: #f1f5f9;
+    color: var(--ev-primary);
+}
+
+.nav-pills-evmap .nav-link.active {
+    background-color: var(--ev-primary);
+    color: #ffffff;
+}
+
+.table-card-header {
+    padding: 0.9rem 1.25rem;
+    background-color: #ffffff;
+    border-bottom: 1px solid var(--ev-border);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.table-evmap {
+    font-size: 0.875rem;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.table-evmap thead th {
+    background-color: #f8fafc;
+    color: #475569;
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 0.8rem 1rem;
+    border-bottom: 2px solid #e2e8f0;
+    white-space: nowrap;
+}
+
+.table-evmap tbody td {
+    padding: 0.85rem 1rem;
+    vertical-align: middle;
+    border-bottom: 1px solid #f1f5f9;
+    color: var(--ev-text);
+}
+
+.table-evmap tbody tr:nth-child(even) {
+    background-color: #fcfdfe;
+}
+
+.table-evmap tbody tr:hover {
+    background-color: #f0fdf4;
+}
+
+.table-evmap tbody tr:last-child td {
+    border-bottom: none;
+}

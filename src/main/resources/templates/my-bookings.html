@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('My Bookings')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar('bookings')}"></nav>
+
+<main class="py-4">
+    <div class="container">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h1 class="h3 fw-bold mb-1">My Charging Bookings</h1>
+                <p class="text-muted small mb-0">View upcoming reservations and booking history</p>
+            </div>
+            <a th:href="@{/map}" class="btn btn-ev-primary btn-sm">Find Another Station</a>
+        </div>
+
+        <div class="card card-evmap p-3" th:if="${#lists.isEmpty(bookings)}">
+            <div class="text-center py-5 text-muted">
+                <i class="bi bi-calendar-x fs-1 d-block mb-2"></i>
+                You haven't made any charging slot reservations yet.
+            </div>
+        </div>
+
+        <div class="row g-3" th:if="${!#lists.isEmpty(bookings)}">
+            <div class="col-md-6" th:each="b : ${bookings}">
+                <div class="card card-evmap p-3 h-100">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <div>
+                            <div class="fw-bold" th:text="${b.stationName}">Station</div>
+                            <div class="small text-muted" th:text="${'Ref: ' + b.bookingReference + ' • ' + b.stationCity}"></div>
+                        </div>
+                        <span class="badge"
+                              th:classappend="${b.bookingStatus == 'CONFIRMED' ? 'bg-success' : (b.bookingStatus == 'CANCELLED' ? 'bg-danger' : 'bg-secondary')}"
+                              th:text="${b.bookingStatus}">STATUS</span>
+                    </div>
+                    <div class="small mb-2">
+                        <div><strong>Connector:</strong> <span th:text="${b.connectorType + ' (' + b.chargingType + ' ' + b.powerKw + ' kW)'}"></span></div>
+                        <div><strong>Slot:</strong> <span th:text="${#temporals.format(b.startTime, 'dd MMM yyyy HH:mm') + ' → ' + #temporals.format(b.endTime, 'HH:mm') + ' (' + b.durationMinutes + ' min)'}"></span></div>
+                        <div><strong>Estimated Demo Amount:</strong> &#8377;<span th:text="${b.estimatedAmount}"></span>
+                            <span th:if="${b.demoPayment}" class="demo-pill ms-1">DEMO PAYMENT</span>
+                        </div>
+                    </div>
+                    <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center">
+                        <a th:href="@{/stations/{id}(id=${b.stationId})}" class="btn btn-sm btn-outline-success">View Station</a>
+                        <button type="button"
+                                th:if="${b.bookingStatus == 'CONFIRMED' or b.bookingStatus == 'PENDING'}"
+                                th:onclick="'cancelBooking(' + ${b.id} + ')'"
+                                class="btn btn-sm btn-outline-danger">
+                            Cancel Booking
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script>
+    async function cancelBooking(id) {
+        if (!confirm("Cancel this charging reservation?")) return;
+        try {
+            await window.EVMap.apiFetch(`/api/bookings/${id}/cancel`, {
+                method: "PUT",
+                body: JSON.stringify({ reason: "Cancelled by user from My Bookings" })
+            });
+            window.location.reload();
+        } catch (err) {
+            alert(err.message);
+        }
+    }
+</script>
+</body>
+</html>

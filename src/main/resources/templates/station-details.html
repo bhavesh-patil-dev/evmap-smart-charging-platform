@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <th:block th:replace="~{fragments/layout :: head(${station.stationName})}"></th:block>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+</head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar('stations')}"></nav>
+
+<main class="py-4">
+    <div class="container">
+        <nav aria-label="breadcrumb" class="mb-3 small">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a th:href="@{/}" class="text-decoration-none">Home</a></li>
+                <li class="breadcrumb-item"><a th:href="@{/map}" class="text-decoration-none">Map</a></li>
+                <li class="breadcrumb-item active" th:text="${station.stationName}">Station</li>
+            </ol>
+        </nav>
+
+        <!-- Header Card -->
+        <div class="card card-evmap p-4 mb-4">
+            <div class="row gy-3 align-items-start">
+                <div class="col-lg-8">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <h1 class="h3 fw-bold mb-0" th:text="${station.stationName}">Station Name</h1>
+                        <span th:if="${station.demo}" class="demo-pill">DEMO RECORD</span>
+                        <span class="badge" th:classappend="'badge-status-' + ${station.aggregateAvailabilityStatus}"
+                              th:text="${station.aggregateAvailabilityStatus}">AVAILABLE</span>
+                    </div>
+                    <p class="text-muted mb-2">
+                        <i class="bi bi-geo-alt-fill text-success me-1"></i>
+                        <span th:text="${station.address + (station.area != null ? ', ' + station.area : '') + ', ' + station.city + ', ' + station.state + (station.postalCode != null ? ' - ' + station.postalCode : '')}"></span>
+                    </p>
+                    <div class="d-flex flex-wrap gap-3 small text-secondary">
+                        <span><strong>Operator:</strong> <span th:text="${station.operatorName}"></span></span>
+                        <span><strong>Source:</strong> <span th:text="${station.availabilitySourceLabel}"></span></span>
+                        <span><strong>Hours:</strong>
+                            <span th:if="${station.open24x7}">Open 24x7</span>
+                            <span th:if="${!station.open24x7 and station.openingTime != null}" th:text="${station.openingTime + ' - ' + station.closingTime}"></span>
+                            <span th:if="${!station.open24x7 and station.openingTime == null}">Not provided</span>
+                        </span>
+                        <span th:if="${station.contactPhone != null}"><strong>Phone:</strong> <span th:text="${station.contactPhone}"></span></span>
+                    </div>
+                    <p class="small text-muted mt-2 mb-0" th:if="${station.description != null}" th:text="${station.description}"></p>
+                    <p class="small text-info mt-1 mb-0" th:if="${station.externalAttribution != null}" th:text="${station.externalAttribution}"></p>
+                </div>
+
+                <div class="col-lg-4 d-flex flex-wrap justify-content-lg-end gap-2">
+                    <a th:href="@{https://www.openstreetmap.org/directions(to=${station.latitude + ',' + station.longitude})}"
+                       target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-sign-turn-right me-1"></i>Get Directions
+                    </a>
+
+                    <button type="button" id="btnFavToggle" sec:authorize="isAuthenticated()"
+                            th:data-fav="${station.favourite}"
+                            class="btn btn-sm"
+                            th:classappend="${station.favourite ? 'btn-danger' : 'btn-outline-danger'}">
+                        <i class="bi" th:classappend="${station.favourite ? 'bi-heart-fill' : 'bi-heart'}"></i>
+                        <span id="favLabel" th:text="${station.favourite ? 'Saved' : 'Add to Favourite'}"></span>
+                    </button>
+
+                    <a th:if="${station.reservationSupported}" th:href="@{/booking/{id}(id=${station.id})}" class="btn btn-ev-primary btn-sm">
+                        <i class="bi bi-calendar-check me-1"></i>Book Slot
+                    </a>
+                    <span th:if="${!station.reservationSupported}" class="btn btn-outline-secondary btn-sm disabled">
+                        Walk-in Only
+                    </span>
+
+                    <button type="button" sec:authorize="isAuthenticated()" class="btn btn-outline-warning btn-sm"
+                            data-bs-toggle="modal" data-bs-target="#complaintModal">
+                        <i class="bi bi-flag me-1"></i>Report Issue
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <!-- Left Column: Connectors + Photos + Reviews -->
+            <div class="col-lg-8">
+                <!-- Connectors & Live Availability -->
+                <div class="card card-evmap p-4 mb-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h2 class="h5 fw-bold mb-0"><i class="bi bi-plug-fill text-success me-1"></i>Connectors &amp; Availability</h2>
+                        <span class="small text-muted" th:text="'Last updated: ' + ${#temporals.format(station.lastUpdated, 'dd MMM yyyy HH:mm')}"></span>
+                    </div>
+
+                    <div class="alert alert-warning py-2 small" th:if="${station.simulatedAvailability}">
+                        <i class="bi bi-info-circle me-1"></i><strong>Demo / Simulated Status:</strong> This station uses simulated availability for demonstration. Physical hardware telemetry is not connected.
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-evmap table-hover mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Connector</th>
+                                    <th>Type</th>
+                                    <th>Power</th>
+                                    <th>Rate</th>
+                                    <th>Units Free</th>
+                                    <th>Status</th>
+                                    <th>Source</th>
+                                </tr>
+                            </thead>
+                            <tbody id="connectorTableBody">
+                                <tr th:each="c : ${station.connectors}" th:data-connector-id="${c.id}">
+                                    <td class="fw-semibold" th:text="${c.connectorType}">CCS2</td>
+                                    <td th:text="${c.chargingType}">DC</td>
+                                    <td th:text="${c.powerKw + ' kW'}">60 kW</td>
+                                    <td th:text="${c.pricePerKwh != null ? '&#8377;' + c.pricePerKwh + '/kWh' : 'Not listed'}"></td>
+                                    <td class="conn-units" th:text="${c.availableUnits + ' / ' + c.quantity}"></td>
+                                    <td>
+                                        <span class="badge conn-status"
+                                              th:classappend="'badge-status-' + ${c.availabilityStatus}"
+                                              th:text="${c.availabilityStatus}">AVAILABLE</span>
+                                    </td>
+                                    <td class="text-muted" th:text="${c.simulated ? 'Demo Simulation' : c.dataSource}"></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Station Images -->
+                <div class="card card-evmap p-4 mb-4" th:if="${!#lists.isEmpty(station.images)}">
+                    <h2 class="h5 fw-bold mb-3"><i class="bi bi-images text-success me-1"></i>Station Photos</h2>
+                    <div class="row g-3">
+                        <div class="col-md-4" th:each="img : ${station.images}">
+                            <img th:src="${img.imageUrl}" th:alt="${img.caption != null ? img.caption : station.stationName}"
+                                 class="img-fluid rounded-3 border" style="height:160px;width:100%;object-fit:cover;">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Reviews & Ratings -->
+                <div class="card card-evmap p-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h2 class="h5 fw-bold mb-0">
+                            <i class="bi bi-star-fill text-warning me-1"></i>Reviews &amp; Ratings
+                            <span class="badge bg-light text-dark border ms-1"
+                                  th:text="${station.averageRating != null ? station.averageRating + ' / 5 (' + station.reviewCount + ')' : 'No reviews yet'}"></span>
+                        </h2>
+                    </div>
+
+                    <form id="reviewForm" sec:authorize="isAuthenticated()" class="border rounded-3 p-3 bg-light mb-3">
+                        <div class="row g-2 align-items-center mb-2">
+                            <div class="col-auto">
+                                <label class="form-label small fw-semibold mb-0">Your Rating:</label>
+                            </div>
+                            <div class="col-auto">
+                                <select id="reviewRating" class="form-select form-select-sm">
+                                    <option value="5">5 - Excellent</option>
+                                    <option value="4">4 - Good</option>
+                                    <option value="3">3 - Average</option>
+                                    <option value="2">2 - Poor</option>
+                                    <option value="1">1 - Bad</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <textarea id="reviewText" class="form-control form-control-sm" rows="2" placeholder="Share charging speed, accessibility, or cleanliness feedback..."></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-ev-primary btn-sm">Submit Review</button>
+                        <span id="reviewMsg" class="small ms-2"></span>
+                    </form>
+
+                    <div id="reviewsList" class="vstack gap-2">
+                        <div class="text-muted small">Loading reviews...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Mini Map & Coordinates -->
+            <div class="col-lg-4">
+                <div class="card card-evmap p-3 mb-4">
+                    <h2 class="h6 fw-bold mb-2"><i class="bi bi-pin-map-fill text-success me-1"></i>Station Location</h2>
+                    <div id="stationMiniMap" style="height:260px;" class="rounded-3 border mb-2"></div>
+                    <div class="small text-muted">
+                        <strong>Coordinates:</strong>
+                        <span th:text="${station.latitude + ', ' + station.longitude}"></span>
+                    </div>
+                    <a th:href="@{/map(stationId=${station.id})}" class="btn btn-outline-success btn-sm w-100 mt-2">
+                        Open in Full Interactive Map
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<!-- Report Issue Modal -->
+<div class="modal fade" id="complaintModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold">Report Incorrect Information</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="complaintForm">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Issue Type</label>
+                        <select id="complaintType" class="form-select">
+                            <option value="INCORRECT_ADDRESS">Incorrect Address / Coordinates</option>
+                            <option value="CHARGER_OUT_OF_ORDER">Charger Out of Order</option>
+                            <option value="WRONG_PRICING">Incorrect Pricing</option>
+                            <option value="STATION_CLOSED">Station Permanently Closed</option>
+                            <option value="OTHER">Other Issue</option>
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Details</label>
+                        <textarea id="complaintDesc" class="form-control" rows="3" minlength="10" required placeholder="Describe what needs correction..."></textarea>
+                    </div>
+                    <div id="complaintMsg" class="small"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-warning btn-sm fw-semibold">Submit Report</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<input type="hidden" id="stationIdVal" th:value="${station.id}">
+<input type="hidden" id="stationLatVal" th:value="${station.latitude}">
+<input type="hidden" id="stationLngVal" th:value="${station.longitude}">
+<input type="hidden" id="stationNameVal" th:value="${station.stationName}">
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        const { apiFetch, escapeHtml } = window.EVMap;
+        const stationId = Number(document.getElementById("stationIdVal").value);
+        const lat = Number(document.getElementById("stationLatVal").value);
+        const lng = Number(document.getElementById("stationLngVal").value);
+        const stName = document.getElementById("stationNameVal").value;
+
+        const miniMap = L.map("stationMiniMap").setView([lat, lng], 14);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(miniMap);
+        L.marker([lat, lng]).addTo(miniMap).bindPopup(`<strong>${escapeHtml(stName)}</strong>`).openPopup();
+
+        // Load Reviews
+        async function loadReviews() {
+            const list = document.getElementById("reviewsList");
+            try {
+                const res = await apiFetch(`/api/stations/${stationId}/reviews`);
+                const items = res.data || [];
+                if (items.length === 0) {
+                    list.innerHTML = '<div class="text-muted small">No reviews yet. Be the first driver to review this station!</div>';
+                    return;
+                }
+                list.innerHTML = items.map(r => `
+                    <div class="border rounded-3 p-3">
+                        <div class="d-flex justify-content-between small mb-1">
+                            <strong>${escapeHtml(r.userName)}</strong>
+                            <span class="text-warning fw-bold">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}</span>
+                        </div>
+                        <div class="small text-secondary">${escapeHtml(r.reviewText || "")}</div>
+                    </div>
+                `).join("");
+            } catch (err) {
+                list.innerHTML = '<div class="text-danger small">Could not load reviews.</div>';
+            }
+        }
+        loadReviews();
+
+        // Review submit
+        const reviewForm = document.getElementById("reviewForm");
+        if (reviewForm) {
+            reviewForm.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const msg = document.getElementById("reviewMsg");
+                try {
+                    await apiFetch(`/api/stations/${stationId}/reviews`, {
+                        method: "POST",
+                        body: JSON.stringify({
+                            rating: Number(document.getElementById("reviewRating").value),
+                            reviewText: document.getElementById("reviewText").value
+                        })
+                    });
+                    msg.className = "small ms-2 text-success";
+                    msg.textContent = "Review saved!";
+                    loadReviews();
+                } catch (err) {
+                    msg.className = "small ms-2 text-danger";
+                    msg.textContent = err.message;
+                }
+            });
+        }
+
+        // Favourite toggle
+        const favBtn = document.getElementById("btnFavToggle");
+        if (favBtn) {
+            favBtn.addEventListener("click", async () => {
+                const isFav = favBtn.dataset.fav === "true";
+                try {
+                    await apiFetch(`/api/favourites/${stationId}`, { method: isFav ? "DELETE" : "POST" });
+                    const next = !isFav;
+                    favBtn.dataset.fav = String(next);
+                    favBtn.className = `btn btn-sm ${next ? "btn-danger" : "btn-outline-danger"}`;
+                    document.getElementById("favLabel").textContent = next ? "Saved" : "Add to Favourite";
+                } catch (err) {
+                    alert(err.message);
+                }
+            });
+        }
+
+        // Complaint form
+        const complaintForm = document.getElementById("complaintForm");
+        if (complaintForm) {
+            complaintForm.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const msg = document.getElementById("complaintMsg");
+                try {
+                    await apiFetch("/api/complaints", {
+                        method: "POST",
+                        body: JSON.stringify({
+                            stationId,
+                            complaintType: document.getElementById("complaintType").value,
+                            description: document.getElementById("complaintDesc").value
+                        })
+                    });
+                    msg.className = "small text-success";
+                    msg.textContent = "Report submitted! Thank you.";
+                    complaintForm.reset();
+                } catch (err) {
+                    msg.className = "small text-danger";
+                    msg.textContent = err.message;
+                }
+            });
+        }
+
+        // SSE live availability update for this station
+        if (window.EventSource) {
+            const sse = new EventSource("/api/availability/stream");
+            sse.addEventListener("availability-update", (evt) => {
+                try {
+                    const data = JSON.parse(evt.data);
+                    if (data.stationId !== stationId) return;
+                    const row = document.querySelector(`tr[data-connector-id="${data.connectorId}"]`);
+                    if (row) {
+                        row.querySelector(".conn-units").textContent = `${data.availableUnits} / ${data.totalUnits}`;
+                        const badge = row.querySelector(".conn-status");
+                        badge.className = `badge conn-status badge-status-${data.status}`;
+                        badge.textContent = data.status;
+                    }
+                } catch (e) {}
+            });
+        }
+    });
+</script>
+</body>
+</html>

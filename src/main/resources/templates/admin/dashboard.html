@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Admin Dashboard')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar('admin')}"></nav>
+
+<main class="py-4">
+    <div class="container-fluid px-lg-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h1 class="h3 fw-bold mb-1">EVMap Administration Console</h1>
+                <p class="text-muted small mb-0">Platform analytics, station verification, Open Charge Map synchronization, user &amp; complaint management</p>
+            </div>
+            <span id="lastSyncChip" class="badge bg-dark-subtle text-dark border p-2">Loading sync status...</span>
+        </div>
+
+        <!-- Compact Analytics KPI Row -->
+        <div class="row g-2 g-md-3 mb-3">
+            <div class="col-6 col-sm-4 col-lg-2">
+                <div class="card card-evmap p-3 h-100">
+                    <div class="small text-muted">Total Users</div>
+                    <div class="h4 fw-bold mb-0" id="kpiUsers">0</div>
+                </div>
+            </div>
+            <div class="col-6 col-sm-4 col-lg-2">
+                <div class="card card-evmap p-3 h-100">
+                    <div class="small text-muted">Verified Stations</div>
+                    <div class="h4 fw-bold text-success mb-0" id="kpiVerified">0</div>
+                </div>
+            </div>
+            <div class="col-6 col-sm-4 col-lg-2">
+                <div class="card card-evmap p-3 h-100">
+                    <div class="small text-muted">Pending Approval</div>
+                    <div class="h4 fw-bold text-warning mb-0" id="kpiPending">0</div>
+                </div>
+            </div>
+            <div class="col-6 col-sm-4 col-lg-2">
+                <div class="card card-evmap p-3 h-100">
+                    <div class="small text-muted">Total Connectors</div>
+                    <div class="h4 fw-bold text-primary mb-0" id="kpiConnectors">0</div>
+                </div>
+            </div>
+            <div class="col-6 col-sm-4 col-lg-2">
+                <div class="card card-evmap p-3 h-100">
+                    <div class="small text-muted">Total Bookings</div>
+                    <div class="h4 fw-bold mb-0" id="kpiBookings">0</div>
+                </div>
+            </div>
+            <div class="col-6 col-sm-4 col-lg-2">
+                <div class="card card-evmap p-3 h-100">
+                    <div class="small text-muted">Open Complaints</div>
+                    <div class="h4 fw-bold text-danger mb-0" id="kpiComplaints">0</div>
+                </div>
+            </div>
+        </div>
+
+        <div id="availabilityBreakdownBar" class="card card-evmap px-3 py-2 mb-3 small d-flex flex-wrap flex-row align-items-center gap-3">
+            <strong class="me-1">Connector Availability Breakdown:</strong>
+            <span id="breakdownBadges" class="d-flex flex-wrap gap-2">Loading...</span>
+        </div>
+
+        <!-- Single-Line Pill Navigation Tabs -->
+        <ul class="nav nav-pills nav-pills-evmap mb-3" role="tablist">
+            <li class="nav-item">
+                <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabPending">
+                    <i class="bi bi-hourglass-split me-1"></i>Pending Approvals
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabImport">
+                    <i class="bi bi-cloud-download me-1"></i>Import EV Stations
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabStations">
+                    <i class="bi bi-ev-station me-1"></i>All Stations
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabUsers">
+                    <i class="bi bi-people me-1"></i>Users &amp; Owners
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabBookings">
+                    <i class="bi bi-calendar2-check me-1"></i>Bookings
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabComplaints">
+                    <i class="bi bi-flag me-1"></i>Complaints
+                </button>
+            </li>
+        </ul>
+
+        <div class="tab-content">
+            <!-- 1. Pending Approvals -->
+            <div class="tab-pane fade show active" id="tabPending">
+                <div class="card card-evmap overflow-hidden">
+                    <div class="table-card-header">
+                        <h2 class="h6 fw-bold mb-0">Pending Station Submissions</h2>
+                        <span class="badge bg-warning-subtle text-dark border" id="pendingCountBadge">0 pending</span>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-evmap table-hover mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Station &amp; Address</th>
+                                    <th>Operator</th>
+                                    <th>City / State</th>
+                                    <th>Coordinates</th>
+                                    <th class="text-end">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminPendingBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. Import EV Stations -->
+            <div class="tab-pane fade" id="tabImport">
+                <div class="row g-4">
+                    <div class="col-xl-4">
+                        <div class="card card-evmap p-4 h-100">
+                            <h2 class="h5 fw-bold mb-2"><i class="bi bi-cloud-download text-success me-1"></i>Import EV Stations (Open Charge Map)</h2>
+                            <p class="small text-muted">Imports &amp; updates stations via backend OCM API v3 integration (`OCM_API_KEY` environment variable). Duplicate external IDs are updated automatically.</p>
+                            <form id="ocmImportForm">
+                                <div class="mb-3">
+                                    <label class="form-label small fw-semibold">Select State</label>
+                                    <select id="importState" class="form-select form-select-sm">
+                                        <option value="Maharashtra">Maharashtra</option>
+                                        <option value="Karnataka">Karnataka</option>
+                                        <option value="Delhi">Delhi</option>
+                                        <option value="Telangana">Telangana</option>
+                                        <option value="Tamil Nadu">Tamil Nadu</option>
+                                        <option value="">All India</option>
+                                    </select>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label small fw-semibold">Select City</label>
+                                    <select id="importCity" class="form-select form-select-sm">
+                                        <option value="Pune">Pune</option>
+                                        <option value="Mumbai">Mumbai</option>
+                                        <option value="Nashik">Nashik</option>
+                                        <option value="Nagpur">Nagpur</option>
+                                        <option value="Jalgaon">Jalgaon</option>
+                                        <option value="Chhatrapati Sambhajinagar">Chhatrapati Sambhajinagar</option>
+                                        <option value="Bengaluru">Bengaluru</option>
+                                        <option value="Delhi">Delhi</option>
+                                        <option value="Hyderabad">Hyderabad</option>
+                                        <option value="">Any City in State</option>
+                                    </select>
+                                </div>
+                                <button type="submit" id="btnStartImport" class="btn btn-ev-primary btn-sm w-100">
+                                    <i class="bi bi-arrow-repeat me-1"></i>Start Synchronization
+                                </button>
+                            </form>
+                            <div id="importResultBox" class="alert d-none mt-3 small mb-0"></div>
+                        </div>
+                    </div>
+                    <div class="col-xl-8">
+                        <div class="card card-evmap overflow-hidden h-100">
+                            <div class="table-card-header">
+                                <h2 class="h6 fw-bold mb-0">Synchronization History</h2>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-evmap table-hover mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Time</th>
+                                            <th>Target</th>
+                                            <th>Status</th>
+                                            <th class="text-end">Fetched</th>
+                                            <th class="text-end">Imported</th>
+                                            <th class="text-end">Updated</th>
+                                            <th class="text-end">Skipped</th>
+                                            <th class="text-end">Failed</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="syncLogsBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. All Stations -->
+            <div class="tab-pane fade" id="tabStations">
+                <div class="card card-evmap overflow-hidden">
+                    <div class="table-card-header">
+                        <h2 class="h6 fw-bold mb-0">All Registered &amp; Imported Stations</h2>
+                        <span class="badge bg-light text-dark border" id="allStationsCountBadge">0 stations</span>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-evmap table-hover mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Station</th>
+                                    <th>City</th>
+                                    <th>Source</th>
+                                    <th>Verification</th>
+                                    <th>Operational</th>
+                                    <th class="text-center">Chargers</th>
+                                    <th class="text-end">Control</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminAllStationsBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. Users & Owners -->
+            <div class="tab-pane fade" id="tabUsers">
+                <div class="card card-evmap overflow-hidden">
+                    <div class="table-card-header">
+                        <h2 class="h6 fw-bold mb-0">Registered Users &amp; Station Owners</h2>
+                        <span class="badge bg-light text-dark border" id="usersCountBadge">0 users</span>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-evmap table-hover mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Email</th>
+                                    <th>Role</th>
+                                    <th>Status</th>
+                                    <th class="text-end">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminUsersBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5. Bookings -->
+            <div class="tab-pane fade" id="tabBookings">
+                <div class="card card-evmap overflow-hidden">
+                    <div class="table-card-header">
+                        <h2 class="h6 fw-bold mb-0">Platform Slot Bookings</h2>
+                        <span class="badge bg-light text-dark border" id="bookingsCountBadge">0 bookings</span>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-evmap table-hover mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Reference</th>
+                                    <th>Driver</th>
+                                    <th>Station</th>
+                                    <th>Connector</th>
+                                    <th>Slot Time</th>
+                                    <th class="text-end">Amount</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminBookingsBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 6. Complaints -->
+            <div class="tab-pane fade" id="tabComplaints">
+                <div class="card card-evmap overflow-hidden">
+                    <div class="table-card-header">
+                        <h2 class="h6 fw-bold mb-0">User Complaints &amp; Data Reports</h2>
+                        <span class="badge bg-light text-dark border" id="complaintsCountBadge">0 reports</span>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-evmap table-hover mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Station</th>
+                                    <th>Reporter</th>
+                                    <th>Issue Type</th>
+                                    <th>Description</th>
+                                    <th>Status</th>
+                                    <th class="text-end">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminComplaintsBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script th:src="@{/js/evmap-admin.js}"></script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+EVMAP - PROJECT QUICK NOTES & CREDENTIALS
+=========================================
+
+1. DEMO LOGIN ACCOUNTS (DEVELOPMENT ONLY)
+-----------------------------------------
+Admin:
+  Email     : admin@evmap.demo
+  Password  : DemoAdmin@123
+  Dashboard : /admin/dashboard
+
+Station Owner:
+  Email     : owner@evmap.demo
+  Password  : DemoOwner@123
+  Dashboard : /owner/dashboard
+
+EV Driver (Normal User):
+  Email     : user@evmap.demo
+  Password  : DemoUser@123
+  Pages     : /map, /my-bookings, /profile
+
+
+2. DATABASE & ENVIRONMENT CONFIGURATION
+---------------------------------------
+Local DB credentials (DB_URL, DB_USERNAME, DB_PASSWORD, SERVER_PORT, OCM_API_KEY)
+are stored in the gitignored .env file in the project root.
+
+Database Name  : evmap_db (MySQL 8.0+ / 9.x)
+Schema Scripts :
+  - database/01_create_database.sql
+  - database/02_schema.sql
+  - database/03_sample_data.sql
+
+
+3. RUNNING IN ECLIPSE & TERMINAL
+--------------------------------
+Eclipse:
+  1. Import as Existing Maven Project (d:\My_Project\new project)
+  2. Refresh project (F5) if external changes were made
+  3. Run src/main/java/com/evmap/EvMapApplication.java as Java Application
+  4. Open http://localhost:8091 (or SERVER_PORT configured in .env)
+
+Terminal (Maven Wrapper):
+  - Run tests  : .\mvnw.cmd test
+  - Run server : .\mvnw.cmd spring-boot:run
+
+
+4. IMPORTANT APPLICATION URLS
+-----------------------------
+Home             : /
+Explore EV Map   : /map
+Stations List    : /stations
+Station Details  : /stations/{id}
+Book Slot        : /booking/{stationId}
+My Bookings      : /my-bookings
+Profile          : /profile
+Owner Dashboard  : /owner/dashboard
+Admin Dashboard  : /admin/dashboard
+Health Check     : /actuator/health
+
+
+5. START-TO-END WORKFLOW & MODALS
+---------------------------------
+Public:
+  - Search by city, area, station name, or PIN code on / or /map
+  - Click "Use My Location" (5-100 km radius) and "Stop Tracking" on /map
+  - Filter by AC/DC, Fast/Normal, Connector, Power, Price, Available, Open Now, Bookable
+  - Click marker -> View Details, Get Directions (OSRM/OSM), or Book Slot
+
+Driver (user@evmap.demo):
+  - Add to Favourite & submit Ratings/Reviews on /stations/{id}
+  - Click "Report Issue" modal to report wrong address/pricing/charger issues
+  - Reserve slot on /booking/{id} (Demo payment + double-booking prevention)
+  - View/Cancel eligible bookings on /my-bookings
+
+Station Owner (owner@evmap.demo):
+  - Click "Register New Station" -> fill details, pick location on Leaflet Map Pin Picker (or Use My GPS), add initial connector, submit (PENDING until admin approval)
+  - Click "Edit" on a station -> update details and coordinates on map picker
+  - Click "Connectors & Photos" -> update live availability, add new connector, upload image
+  - Mark confirmed driver bookings as Complete
+
+Admin (admin@evmap.demo):
+  - Pending Approvals -> Approve or Reject owner station submissions
+  - Import EV Stations -> select State/City and run Open Charge Map sync
+  - All Stations / Users & Owners / Bookings / Complaints -> manage platform records

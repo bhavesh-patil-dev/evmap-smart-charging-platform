@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: head('Smart EV Charging Station Locator')}"></th:block>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+</head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar('home')}"></nav>
+
+<main>
+    <!-- Hero Section -->
+    <section class="hero-evmap py-5">
+        <div class="container py-lg-4">
+            <div class="row align-items-center gy-4">
+                <div class="col-lg-6">
+                    <span class="badge bg-success bg-opacity-25 text-info border border-success border-opacity-50 mb-3 px-3 py-2">
+                        <i class="bi bi-ev-station me-1"></i>India EV Charging Discovery Platform
+                    </span>
+                    <h1 class="display-5 fw-bold mb-3">Find Verified EV Chargers &amp; Plan Your Route</h1>
+                    <p class="lead text-light opacity-75 mb-4">
+                        Discover nearby AC and DC fast charging stations across India, inspect transparent availability sources, compare speeds and rates, and reserve slots at participating hubs.
+                    </p>
+
+                    <form th:action="@{/map}" method="get" class="bg-white p-2 rounded-3 shadow d-flex flex-column flex-sm-row gap-2 mb-3">
+                        <input type="text" name="query" class="form-control border-0" placeholder="Search city, area, station name or PIN code (e.g., Pune, 411057)...">
+                        <button type="submit" class="btn btn-ev-primary px-4 text-nowrap">
+                            <i class="bi bi-search me-1"></i>Search Map
+                        </button>
+                    </form>
+
+                    <div class="d-flex flex-wrap gap-2">
+                        <a th:href="@{/map}" class="btn btn-ev-accent px-4">
+                            <i class="bi bi-geo-alt-fill me-1"></i>Find Nearby Stations
+                        </a>
+                        <a th:href="@{/stations}" class="btn btn-outline-light px-4">Browse Directory</a>
+                    </div>
+                </div>
+
+                <div class="col-lg-6">
+                    <div class="card border-0 shadow-lg overflow-hidden rounded-4">
+                        <div class="bg-dark text-white px-3 py-2 d-flex justify-content-between align-items-center small">
+                            <span><i class="bi bi-map me-1 text-success"></i>Live Interactive Map Preview</span>
+                            <a th:href="@{/map}" class="text-info text-decoration-none">Open Full Map &rarr;</a>
+                        </div>
+                        <div id="homePreviewMap" style="height:340px;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Database-backed Platform Statistics -->
+    <section class="py-4 bg-white border-bottom">
+        <div class="container">
+            <div class="row text-center gy-3">
+                <div class="col-6 col-md-3">
+                    <div class="h3 fw-bold text-success mb-0" th:text="${verifiedStationsCount}">0</div>
+                    <div class="small text-muted">Active Verified Stations</div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="h3 fw-bold text-primary mb-0" th:text="${totalConnectorsCount}">0</div>
+                    <div class="small text-muted">Charging Connectors</div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="h3 fw-bold text-dark mb-0" th:text="${cityCount}">0</div>
+                    <div class="small text-muted">Cities Covered</div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="h3 fw-bold text-secondary mb-0" th:text="${registeredUsersCount}">0</div>
+                    <div class="small text-muted">Registered Accounts</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Featured Charging Stations -->
+    <section class="py-5">
+        <div class="container">
+            <div class="d-flex justify-content-between align-items-end mb-4">
+                <div>
+                    <h2 class="h3 fw-bold mb-1">Featured Charging Stations</h2>
+                    <p class="text-muted mb-0">Live stations from the database with transparent status attribution</p>
+                </div>
+                <a th:href="@{/stations}" class="btn btn-outline-success btn-sm">View All Stations</a>
+            </div>
+
+            <div class="row g-4" th:if="${!#lists.isEmpty(featuredStations)}">
+                <div class="col-md-6 col-lg-4" th:each="st : ${featuredStations}">
+                    <div class="card card-evmap h-100 p-3 d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                            <h3 class="h6 fw-bold mb-0">
+                                <span th:text="${st.stationName}">Station</span>
+                                <span th:if="${st.demo}" class="demo-pill ms-1">DEMO</span>
+                            </h3>
+                            <span class="badge"
+                                  th:classappend="'badge-status-' + ${st.aggregateAvailabilityStatus}"
+                                  th:text="${st.aggregateAvailabilityStatus}">STATUS</span>
+                        </div>
+                        <p class="small text-muted mb-2" th:text="${st.address + ', ' + st.city + ', ' + st.state}">Address</p>
+
+                        <div class="small text-secondary mb-2">
+                            <div><i class="bi bi-plug me-1"></i><span th:text="${st.availableChargers + ' / ' + st.totalChargers + ' chargers available'}"></span></div>
+                            <div><i class="bi bi-lightning-charge me-1"></i>Max Power: <strong th:text="${st.maxPowerKw != null ? st.maxPowerKw + ' kW' : 'N/A'}"></strong></div>
+                            <div><i class="bi bi-info-circle me-1"></i><span th:text="${st.availabilitySourceLabel}">Source</span></div>
+                        </div>
+
+                        <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center">
+                            <span class="small fw-semibold text-success" th:text="${st.minPricePerKwh != null ? '&#8377;' + st.minPricePerKwh + '/kWh' : 'Rate N/A'}"></span>
+                            <div class="d-flex gap-2">
+                                <a th:href="@{/map(stationId=${st.id})}" class="btn btn-sm btn-outline-primary">Map</a>
+                                <a th:href="@{/stations/{id}(id=${st.id})}" class="btn btn-sm btn-ev-primary">Details</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- How It Works -->
+    <section class="py-5 bg-white border-top">
+        <div class="container">
+            <h2 class="h3 fw-bold text-center mb-4">How EVMap Works</h2>
+            <div class="row g-4">
+                <div class="col-md-4">
+                    <div class="card card-evmap p-4 h-100 text-center">
+                        <i class="bi bi-geo-alt fs-1 text-success mb-3"></i>
+                        <h3 class="h5 fw-bold">1. Locate &amp; Filter</h3>
+                        <p class="text-muted small mb-0">Detect your GPS position with permission or search by city, area, or PIN code. Filter by CCS2, Type 2, DC fast speed, and pricing.</p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card card-evmap p-4 h-100 text-center">
+                        <i class="bi bi-sign-turn-right fs-1 text-primary mb-3"></i>
+                        <h3 class="h5 fw-bold">2. Inspect &amp; Route</h3>
+                        <p class="text-muted small mb-0">Check honest charger availability labels, operating hours, user reviews, and draw driving routes via OpenStreetMap &amp; OSRM.</p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card card-evmap p-4 h-100 text-center">
+                        <i class="bi bi-calendar2-check fs-1 text-success mb-3"></i>
+                        <h3 class="h5 fw-bold">3. Reserve Eligible Slots</h3>
+                        <p class="text-muted small mb-0">Book available charging windows at participating stations with conflict prevention, or manage your own station listing as an owner.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", async () => {
+        const previewMap = L.map("homePreviewMap", { scrollWheelZoom: false }).setView([19.5, 75.5], 6);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(previewMap);
+
+        try {
+            const res = await window.EVMap.apiFetch("/api/stations?size=30");
+            const stations = (res.data && res.data.content) ? res.data.content : [];
+            const bounds = [];
+            stations.forEach((st) => {
+                const lat = Number(st.latitude);
+                const lng = Number(st.longitude);
+                bounds.push([lat, lng]);
+                const color = st.aggregateAvailabilityStatus === "AVAILABLE" ? "#16a34a"
+                    : st.aggregateAvailabilityStatus === "OCCUPIED" ? "#dc2626"
+                    : st.aggregateAvailabilityStatus === "LIMITED" ? "#f59e0b" : "#64748b";
+                L.circleMarker([lat, lng], {
+                    radius: 8,
+                    color: "#ffffff",
+                    weight: 2,
+                    fillColor: color,
+                    fillOpacity: 0.9
+                }).addTo(previewMap)
+                    .bindPopup(`<strong>${window.EVMap.escapeHtml(st.stationName)}</strong><br>${window.EVMap.escapeHtml(st.city)}<br><a href="/stations/${st.id}">View Details</a>`);
+            });
+            if (bounds.length > 0) {
+                previewMap.fitBounds(bounds, { padding: [30, 30], maxZoom: 10 });
+            }
+        } catch (e) {}
+    });
+</script>
+</body>
+</html>

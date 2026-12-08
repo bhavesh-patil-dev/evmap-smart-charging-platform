@@ -1,0 +1,67 @@
+spring:
+  application:
+    name: evmap
+  config:
+    import:
+      - optional:file:.env[.properties]
+
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/evmap_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Kolkata}
+    username: ${DB_USERNAME:}
+    password: ${DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 20000
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: false
+        jdbc:
+          time_zone: Asia/Kolkata
+
+  thymeleaf:
+    cache: false
+
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 15MB
+
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+evmap:
+  upload-dir: ${APP_UPLOAD_DIR:uploads/stations}
+  seed-demo-data: ${EVMAP_SEED_DEMO_DATA:true}
+  demo-users:
+    admin-password: ${EVMAP_DEMO_ADMIN_PASSWORD:DemoAdmin@123}
+    owner-password: ${EVMAP_DEMO_OWNER_PASSWORD:DemoOwner@123}
+    user-password: ${EVMAP_DEMO_USER_PASSWORD:DemoUser@123}
+  demo-simulation:
+    enabled: ${EVMAP_DEMO_SIMULATION_ENABLED:true}
+  openchargemap:
+    base-url: ${OCM_BASE_URL:https://api.openchargemap.io/v3}
+    api-key: ${OCM_API_KEY:}
+    default-country-code: IN
+    max-results: 200
+  routing:
+    osrm-base-url: ${OSRM_BASE_URL:https://router.project-osrm.org}
+
+logging:
+  level:
+    com.evmap: INFO
